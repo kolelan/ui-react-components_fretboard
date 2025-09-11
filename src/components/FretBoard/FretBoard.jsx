@@ -19,7 +19,7 @@ const FretBoard = ({
                        spacingType = 'fixed',
                        fixedSpacing = 30,
                        scaleLength = 648,
-                       pressedFrets = {},
+                       pressed = {},
                        onFretPressChange,
                        noteConfigs = {
                            default: {
@@ -91,11 +91,19 @@ const FretBoard = ({
                     spacingType={spacingType}
                     fixedSpacing={fixedSpacing}
                     scaleLength={scaleLength}
-                    pressedFret={pressedFrets[string.number] || 0}
+                    pressed={pressed[string.number] || []}
                     openNoteOffset={-20}
+                    startOffset={string.startOffset || 0}
                     noteConfigs={noteConfigs}
                     barLabelConfig={barLabelConfig}
+                    stringBarLabelConfig={string.barLabelConfig || {}}
                     stringLabelConfig={stringLabelConfig}
+                    fingerNumberConfig={{
+                        offsetY: -25,
+                        fontSize: 14,
+                        color: '#000000'
+                    }}
+                    enablePressedHighlight={true}
                     onFretClick={(fret) => handleFretClick(string.number, fret)}
                 />
             ))}

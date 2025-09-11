@@ -6,12 +6,12 @@ import styles from './App.module.css';
 function App() {
     const [fretBoardProps, setFretBoardProps] = useState({
         strings: [
-            { number: 1, openNote: 'E', stringColor: '#000000', stringThickness: 2, pressedFrets: 0},
-            { number: 2, openNote: 'B', stringColor: '#000000', stringThickness: 2, pressedFrets: 0 },
-            { number: 3, openNote: 'G', stringColor: '#000000', stringThickness: 2, pressedFrets: 0 },
-            { number: 4, openNote: 'D', stringColor: '#000000', stringThickness: 2, pressedFrets: 0 },
-            { number: 5, openNote: 'A', stringColor: '#000000', stringThickness: 2, pressedFrets: 0 },
-            { number: 6, openNote: 'E', stringColor: '#000000', stringThickness: 2, pressedFrets: 0 }
+            { number: 1, openNote: 'E', stringColor: '#000000', stringThickness: 2, startOffset: 0 },
+            { number: 2, openNote: 'B', stringColor: '#000000', stringThickness: 2, startOffset: 0 },
+            { number: 3, openNote: 'G', stringColor: '#000000', stringThickness: 2, startOffset: 0 },
+            { number: 4, openNote: 'D', stringColor: '#000000', stringThickness: 2, startOffset: 0 },
+            { number: 5, openNote: 'A', stringColor: '#000000', stringThickness: 2, startOffset: 0 },
+            { number: 6, openNote: 'E', stringColor: '#000000', stringThickness: 2, startOffset: 0 }
         ],
         tonic: 'C',
         size: 1000,
@@ -21,13 +21,13 @@ function App() {
         spacingType: 'scale',
         fixedSpacing: 30,
         scaleLength: 648,
-        pressedFrets: {
-          1: 0,
-          2: 0,
-          3: 0,
-          4: 0,
-          5: 0,
-          6: 0
+        pressed: {
+          1: [],
+          2: [],
+          3: [],
+          4: [],
+          5: [],
+          6: []
         },
         noteConfigs: {
             default: {
@@ -63,7 +63,7 @@ function App() {
             fretsToShow: '3,5,7,9,12,15,17,19,21,24',
             fontSize: 12,
             numberFormat: 'arabic',
-            distanceFromString: 20,
+            distanceFromString: 50,
             position: 'between',
             color: '#000000'
         },
@@ -74,7 +74,13 @@ function App() {
             shape: 'circle',
             bgColor: '#000000',
             contentColor: '#ffffff'
-        }
+        },
+        fingerNumberConfig: {
+            offsetY: -25,
+            fontSize: 14,
+            color: '#000000'
+        },
+        enablePressedHighlight: true
     });
 
     const updateFretBoardProps = (newProps) => {
@@ -84,9 +90,9 @@ function App() {
     const handleFretPressChange = (stringNumber, fret) => {
         setFretBoardProps(prev => ({
           ...prev,
-          pressedFrets: {
-            ...prev.pressedFrets,
-            [stringNumber]: fret
+          pressed: {
+            ...prev.pressed,
+            [stringNumber]: [{ fret, funger: 1 }]
           }
         }));
     };

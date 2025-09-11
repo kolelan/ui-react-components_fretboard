@@ -6,6 +6,7 @@ const StringComponent = ({
                              size = 500,
                              stringNumber = 1,
                              openNote = 'E',
+                             fretStart = 0,
                              fretsCount = 24,
                              tonic = 'C',
                              stringColor = '#000000',
@@ -15,19 +16,23 @@ const StringComponent = ({
                              spacingType = 'fixed',
                              fixedSpacing = 20,
                              scaleLength = 648,
-                             pressedFret = 0,
+                             pressed = [], // [{ fret: number, funger: number }]
                              openNoteOffset = -20,
+                             startOffset = 0, // Смещение начала струны (в ладах)
                              noteConfigs = {},
                              barLabelConfig = {},
+                             stringBarLabelConfig = {}, // Индивидуальные настройки меток ладов для струны
                              stringLabelConfig = {},
+                             fingerNumberConfig = {},
+                             enablePressedHighlight = true,
                              onFretClick
                          }) => {
-    const [selectedFret, setSelectedFret] = useState(pressedFret);
+    const [selectedPressed, setSelectedPressed] = useState(pressed);
 
-    // Обновляем внутреннее состояние при изменении пропса pressedFret
+    // Обновляем внутреннее состояние при изменении пропса pressed
     useEffect(() => {
-    setSelectedFret(pressedFret);
-    }, [pressedFret]);
+        setSelectedPressed(Array.isArray(pressed) ? pressed : []);
+    }, [pressed]);
 
     const notes = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
     const intervals = ['1', 'b2', '2', 'b3', '3', '4', 'b5', '5', 'b6', '6', 'b7', '7'];
@@ -50,7 +55,7 @@ const StringComponent = ({
         return intervals[intervalIndex];
     };
 
-    const getNoteConfig = (note, isPressed) => {
+    const getNoteConfig = (note, isPressed, overrideShowInterval) => {
         const interval = calculateInterval(note);
 
         const baseConfig = {
@@ -67,49 +72,68 @@ const StringComponent = ({
         };
 
         const intervalConfig = noteConfigs[interval] || {};
-        const pressedConfig = isPressed ? (noteConfigs.pressed || {}) : {};
+        const pressedConfig = (isPressed && enablePressedHighlight) ? (noteConfigs.pressed || {}) : {};
 
-        // Определяем что показывать: ноту или интервал
-        const content = baseConfig.showInterval ? interval : note;
-
-        return {
+        // Сливаем конфиги в правильном порядке
+        const mergedConfig = {
             ...baseConfig,
             ...intervalConfig,
-            ...pressedConfig,
-            content: content
+            ...pressedConfig
+        };
+
+        // Определяем что показывать: ноту или интервал (с приоритетом override и затем merged)
+        const showInterval = (overrideShowInterval ?? mergedConfig.showInterval) ? true : false;
+        const content = showInterval ? interval : note;
+
+        return {
+            ...mergedConfig,
+            content
         };
     };
 
     const fretPositions = useMemo(() => {
+        let positions;
+        
         if (spacingType === 'fixed') {
-            return Array.from({ length: fretsCount + 1 }, (_, i) => i * fixedSpacing);
+            positions = Array.from({ length: fretsCount + 1 }, (_, i) => i * fixedSpacing);
         } else {
-            const positions = [0];
+            positions = [0];
             for (let i = 1; i <= fretsCount; i++) {
                 const position = scaleLength - (scaleLength / Math.pow(2, i / 12));
                 positions.push(position);
             }
 
             const maxPosition = positions[positions.length - 1];
-            return positions.map(pos => (pos / maxPosition) * size);
+            positions = positions.map(pos => (pos / maxPosition) * size);
         }
-    }, [spacingType, fixedSpacing, scaleLength, fretsCount, size]);
+
+        // Применяем смещение начала струны
+        if (startOffset > 0) {
+            const offsetPosition = startOffset * (spacingType === 'fixed' ? fixedSpacing : positions[startOffset] || 0);
+            return positions.map(pos => pos + offsetPosition);
+        }
+
+        return positions;
+    }, [spacingType, fixedSpacing, scaleLength, fretsCount, size, startOffset]);
 
     const barLabelPositions = useMemo(() => {
-        if (!barLabelConfig.show) return [];
+        // Используем индивидуальные настройки струны, если они есть, иначе глобальные
+        const effectiveBarLabelConfig = { ...barLabelConfig, ...stringBarLabelConfig };
+        
+        if (!effectiveBarLabelConfig.show) return [];
 
         const positions = [];
         for (let i = 1; i < fretPositions.length; i++) {
             const middlePosition = (fretPositions[i] + fretPositions[i - 1]) / 2;
-            positions.push({ position: middlePosition, fret: i });
+            positions.push({ position: middlePosition, fret: fretStart + i + startOffset });
         }
         return positions;
-    }, [fretPositions, barLabelConfig.show]);
+    }, [fretPositions, barLabelConfig, stringBarLabelConfig, fretStart, startOffset]);
 
     const notePositions = useMemo(() => {
         const positions = [];
 
-        if (fretPositions.length > 0) {
+        if (fretPositions.length > 0 && fretStart === 0 && startOffset === 0) {
             // Открытая нота (лад 0) со смещением влево
             const openNotePosition = fretPositions[0] + (openNoteOffset || -20);
             positions.push({ position: openNotePosition, fret: 0 });
@@ -118,11 +142,12 @@ const StringComponent = ({
         // Остальные ноты (между ладами)
         for (let i = 1; i < fretPositions.length; i++) {
             const middlePosition = (fretPositions[i] + fretPositions[i - 1]) / 2;
-            positions.push({ position: middlePosition, fret: i });
+            const fretNumber = fretStart + i + startOffset;
+            positions.push({ position: middlePosition, fret: fretNumber });
         }
 
         return positions;
-    }, [fretPositions, openNoteOffset]);
+    }, [fretPositions, openNoteOffset, fretStart, startOffset]);
 
     const getNoteForFret = (fret) => {
         const openNoteIndex = notes.indexOf(openNote);
@@ -133,13 +158,20 @@ const StringComponent = ({
     };
 
     const handleFretClick = (fret) => {
-        setSelectedFret(fret);
+        const existing = selectedPressed.find(p => p.fret === fret);
+        const updated = [{ fret, funger: existing?.funger ?? 0 }];
+        setSelectedPressed(updated);
         if (onFretClick) onFretClick(fret);
     };
 
-    const fretsToShow = barLabelConfig.fretsToShow
-        ? barLabelConfig.fretsToShow.split(',').map(f => parseInt(f.trim())).filter(f => !isNaN(f))
-        : [];
+    const fretsToShow = useMemo(() => {
+        // Используем индивидуальные настройки струны, если они есть, иначе глобальные
+        const effectiveBarLabelConfig = { ...barLabelConfig, ...stringBarLabelConfig };
+        
+        return effectiveBarLabelConfig.fretsToShow
+            ? effectiveBarLabelConfig.fretsToShow.split(',').map(f => parseInt(f.trim())).filter(f => !isNaN(f))
+            : [];
+    }, [barLabelConfig, stringBarLabelConfig]);
 
     return (
         <div className={styles.stringContainer} style={{ width: `${size}px` }}>
@@ -192,8 +224,12 @@ const StringComponent = ({
             {/* Ноты */}
             {notePositions.map(({ position, fret }) => {
                 const note = getNoteForFret(fret);
-                const isPressed = fret === selectedFret;
-                const noteConfig = getNoteConfig(note, isPressed);
+                const pressedItem = selectedPressed.find(p => p.fret === fret);
+                const isPressed = !!pressedItem;
+                const noteConfig = getNoteConfig(note, isPressed, pressedItem?.showInterval);
+                const offsetX = noteConfig.offsetX ?? 0;
+                const offsetY = noteConfig.offsetY ?? 0;
+                const centerInFret = noteConfig.centerInFret ?? false;
 
                 if (!noteConfig.showNote) return null;
 
@@ -201,26 +237,60 @@ const StringComponent = ({
                     <div
                         key={`note-${fret}`}
                         className={`${styles.notePosition} ${isPressed ? styles.pressed : ''}`}
-                        style={{ left: `${position}px` }}
+                        style={{
+                            left: `${position}px`,
+                            transform: centerInFret
+                                ? 'translate(-50%, -50%)'
+                                : `translate(-50%, -50%) translate(${offsetX}px, ${offsetY}px)`
+                        }}
                         onClick={() => handleFretClick(fret)}
                     >
-                        <Note {...noteConfig} />
+                        <Note {...{ ...noteConfig, offsetX: (noteConfig.textOffsetX ?? 0), offsetY: (noteConfig.textOffsetY ?? 0) }} />
+                        {/* Отображение номера пальца для нажатого лада */}
+                        {isPressed && (pressedItem?.funger ?? 0) > 0 && (
+                            <div
+                                className={styles.fingerNumber}
+                                style={{
+                                    position: 'absolute',
+                                    top: `${fingerNumberConfig.offsetY || -25}px`,
+                                    left: '50%',
+                                    transform: 'translateX(-50%)',
+                                    fontSize: `${fingerNumberConfig.fontSize || 14}px`,
+                                    color: fingerNumberConfig.color || '#000000',
+                                    fontWeight: 'bold'
+                                }}
+                            >
+                                {pressedItem?.funger}
+                            </div>
+                        )}
                     </div>
                 );
             })}
 
             {/* Метки ладов */}
-            {barLabelConfig.show && barLabelPositions.map(({ position, fret }) => {
+            {barLabelPositions.map(({ position, fret }) => {
+                // Используем индивидуальные настройки струны, если они есть, иначе глобальные
+                const effectiveBarLabelConfig = { ...barLabelConfig, ...stringBarLabelConfig };
+                
                 if (fretsToShow.length > 0 && !fretsToShow.includes(fret)) return null;
 
-                const labelText = barLabelConfig.numberFormat === 'roman'
+                const isDots = (effectiveBarLabelConfig.pattern || 'numbers') === 'dots';
+                const labelText = effectiveBarLabelConfig.numberFormat === 'roman'
                     ? toRoman(fret)
                     : fret.toString();
 
-                const labelStyle = {
-                    fontSize: `${barLabelConfig.fontSize || 12}px`,
-                    color: barLabelConfig.color || '#000000'
-                };
+                const labelStyle = isDots
+                    ? {
+                        width: `${effectiveBarLabelConfig.dotSize || 8}px`,
+                        height: `${effectiveBarLabelConfig.dotSize || 8}px`,
+                        backgroundColor: effectiveBarLabelConfig.dotColor || '#000000',
+                        borderRadius: '50%',
+                        display: 'inline-block'
+                    }
+                    : {
+                        fontSize: `${effectiveBarLabelConfig.fontSize || 12}px`,
+                        color: effectiveBarLabelConfig.color || '#000000'
+                    };
 
                 return (
                     <div
@@ -228,14 +298,18 @@ const StringComponent = ({
                         className={styles.barLabel}
                         style={{
                             left: `${position}px`,
-                            [barLabelConfig.position === 'above' ? 'bottom' : 'top']:
-                                `${(barLabelConfig.distanceFromString || 20) + (stringThickness / 2)}px`,
-                            transform: barLabelConfig.position === 'above'
+                            [effectiveBarLabelConfig.position === 'above' ? 'bottom' : 'top']:
+                                `${(effectiveBarLabelConfig.distanceFromString || 20) + (stringThickness / 2)}px`,
+                            transform: effectiveBarLabelConfig.position === 'above'
                                 ? 'translate(-50%, 100%)'
                                 : 'translate(-50%, 0)'
                         }}
                     >
-                        <span style={labelStyle}>{labelText}</span>
+                        {isDots ? (
+                            <span style={labelStyle} />
+                        ) : (
+                            <span style={labelStyle}>{labelText}</span>
+                        )}
                     </div>
                 );
             })}

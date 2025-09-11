@@ -1,7 +1,7 @@
 .stringContainer {
     position: relative;
-    height: 70px;
-    margin: -5px 0;
+    height: 50px;
+    margin: 5px 0;
 }
 
 .stringLabel {
@@ -34,6 +34,12 @@
 
 .notePosition.pressed {
     box-shadow: 0 0 0px rgba(255, 0, 0, 0.5);
+}
+
+.fingerNumber {
+    position: absolute;
+    z-index: 4;
+    font-weight: bold;
 }
 
 .barLabel {

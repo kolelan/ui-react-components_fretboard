@@ -15,9 +15,20 @@
     margin-bottom: 3px;
 }
 
+.controlGroupRow {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 10px;
+}
+
+.controlGroupRow label {
+    margin-bottom: 0;
+}
+
 .sectionDivider {
-    margin-top: 20px;
-    margin-bottom: 10px;
+    margin-top: 5px;
+    margin-bottom: 5px;
     padding-bottom: 5px;
     border-bottom: 2px solid #eee;
 }
